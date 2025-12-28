@@ -1,0 +1,7 @@
+{
+  "name": "Copy of Minimarket JOSELYN AI",
+  "description": "A modern digital minimarket with AI-powered features for recipe generation and intelligent image editing for product photos.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
