@@ -58,7 +58,6 @@ const App: React.FC = () => {
   useEffect(() => { localStorage.setItem('joselyn_products', JSON.stringify(products)); }, [products]);
   useEffect(() => { localStorage.setItem('joselyn_cart', JSON.stringify(cart)); }, [cart]);
   
-  // Auto-scroll al final del chat cuando cambia el historial
   useEffect(() => { 
     if (isConciergeOpen) {
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -93,12 +92,14 @@ const App: React.FC = () => {
 
     const currentMsg = userMsg;
     setUserMsg('');
-    const newHistory = [...chatHistory, { role: "user", parts: [{ text: currentMsg }] }];
-    setChatHistory(newHistory);
+    const newHistoryEntry = { role: "user", parts: [{ text: currentMsg }] };
+    const updatedHistory = [...chatHistory, newHistoryEntry];
+    setChatHistory(updatedHistory);
     setIsChatLoading(true);
 
     const inventoryStr = products.filter(p => p.available).map(p => `${p.name} (S/ ${p.price})`).join(", ");
-    const response = await chatWithConcierge(chatHistory, currentMsg, inventoryStr);
+    // Pasamos el historial actualizado incluyendo el mensaje actual del usuario
+    const response = await chatWithConcierge(updatedHistory, currentMsg, inventoryStr);
     
     setChatHistory(prev => [...prev, { role: "model", parts: [{ text: response }] }]);
     setIsChatLoading(false);
@@ -126,6 +127,7 @@ const App: React.FC = () => {
             <button 
               onClick={() => setIsCartOpen(true)}
               className="relative p-3 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-2xl transition-all active:scale-90"
+              aria-label="Ver Carrito"
             >
               <ShoppingCart className="w-6 h-6" />
               {cartCount > 0 && (
@@ -136,7 +138,7 @@ const App: React.FC = () => {
             </button>
             
             {!isAdmin ? (
-              <button onClick={() => setIsLoginModalOpen(true)} className="p-3 text-slate-400 hover:text-slate-600 rounded-2xl bg-white border border-slate-100 transition-all">
+              <button onClick={() => setIsLoginModalOpen(true)} className="p-3 text-slate-400 hover:text-slate-600 rounded-2xl bg-white border border-slate-100 transition-all shadow-sm" aria-label="Acceso Admin">
                 <Lock className="w-5 h-5" />
               </button>
             ) : (
@@ -159,7 +161,7 @@ const App: React.FC = () => {
                 <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5 group-focus-within:text-emerald-600 transition-colors" />
                 <input 
                   type="text" 
-                  placeholder="Busca por nombre, categoría o beneficios..."
+                  placeholder="Busca productos o pide consejos a la IA..."
                   className="w-full pl-14 pr-6 py-5 rounded-[2rem] border-none bg-white shadow-xl shadow-slate-100 ring-1 ring-slate-100 focus:ring-4 focus:ring-emerald-500/10 focus:outline-none transition-all text-slate-700 font-medium placeholder:text-slate-300"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -167,12 +169,12 @@ const App: React.FC = () => {
               </div>
 
               {isAdmin && (
-                <div className="bg-slate-900 rounded-3xl p-6 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-2xl border border-white/10">
+                <div className="bg-slate-900 rounded-3xl p-6 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-2xl border border-white/10 animate-in slide-in-from-top-4">
                   <div className="flex items-center gap-4">
                     <div className="bg-blue-500/20 p-3 rounded-2xl text-blue-400"><ShieldCheck className="w-6 h-6" /></div>
                     <div>
-                      <p className="text-white font-bold text-lg">Modo Administrador</p>
-                      <p className="text-slate-400 text-xs">Añade productos y usa la IA para editar imágenes.</p>
+                      <p className="text-white font-bold text-lg">Panel Administrador Activo</p>
+                      <p className="text-slate-400 text-xs">Gestiona tu stock y usa la IA para editar fotos.</p>
                     </div>
                   </div>
                   <button onClick={() => setView('admin')} className="w-full sm:w-auto bg-white hover:bg-slate-100 text-slate-900 px-8 py-3.5 rounded-2xl text-sm font-black flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95">
@@ -181,7 +183,7 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex overflow-x-auto no-scrollbar gap-3 pb-2 pt-2">
+              <div className="flex overflow-x-auto no-scrollbar gap-3 pb-2 pt-2 -mx-6 px-6">
                 <button onClick={() => setCurrentCategory('ofertas')} className={`flex items-center gap-2 px-6 py-3 rounded-2xl whitespace-nowrap transition-all font-black text-sm ${currentCategory === 'ofertas' ? 'bg-orange-500 text-white shadow-xl shadow-orange-100' : 'bg-white text-orange-600 border border-orange-50 hover:bg-orange-50'}`}>
                   <Flame className="w-4 h-4" /> Ofertas Wow
                 </button>
@@ -203,7 +205,7 @@ const App: React.FC = () => {
                   onAdd={addToCart}
                   onEdit={isAdmin ? () => { setEditingProduct(product); setIsProductModalOpen(true); } : undefined}
                   onInfo={async () => {
-                    setAiModal({ isOpen: true, title: `¿Sabías esto de: ${product.name}?`, content: '', isLoading: true });
+                    setAiModal({ isOpen: true, title: `Curiosidades: ${product.name}`, content: '', isLoading: true });
                     const fact = await getProductFact(product.name);
                     setAiModal(prev => ({ ...prev, content: fact, isLoading: false }));
                   }}
@@ -215,7 +217,7 @@ const App: React.FC = () => {
                 <div className="bg-slate-100 w-24 h-24 rounded-[2rem] flex items-center justify-center mx-auto mb-6 text-slate-300">
                    <ShoppingBasket className="w-12 h-12" />
                 </div>
-                <p className="font-black text-slate-400 uppercase tracking-widest text-xs">No encontramos ese tesoro...</p>
+                <p className="font-black text-slate-400 uppercase tracking-widest text-xs">No hay productos en esta categoría</p>
               </div>
             )}
           </div>
@@ -245,24 +247,26 @@ const App: React.FC = () => {
         onCheckout={() => setIsWhatsAppModalOpen(true)}
       />
 
-      {/* AI Concierge Float */}
-      <div className={`fixed bottom-6 right-6 sm:left-6 sm:right-auto z-[60] flex flex-col items-start transition-all duration-500 ${isConciergeOpen ? 'w-[90vw] sm:w-80 h-[28rem] sm:h-[32rem]' : 'w-16 h-16'}`}>
+      {/* AI Concierge Float - Posición mejorada para móvil */}
+      <div className={`fixed bottom-6 right-6 sm:left-6 sm:right-auto z-[60] flex flex-col items-start transition-all duration-500 ${isConciergeOpen ? 'w-[90vw] sm:w-80 h-[70vh] sm:h-[32rem]' : 'w-16 h-16'}`}>
         {isConciergeOpen ? (
           <div className="w-full h-full bg-white rounded-[2.5rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] border border-slate-100 flex flex-col overflow-hidden animate-in zoom-in slide-in-from-bottom-10">
             <div className="p-5 bg-emerald-600 text-white flex justify-between items-center shadow-lg shrink-0">
               <div className="flex items-center gap-3">
                 <div className="bg-white/20 p-2 rounded-xl"><Bot className="w-5 h-5" /></div>
                 <div>
-                   <span className="font-black text-sm block leading-none">Joselyn AI</span>
-                   <span className="text-[10px] opacity-80 font-bold uppercase tracking-widest">En línea ahora</span>
+                   <span className="font-black text-sm block leading-none tracking-tight">Asistente Joselyn</span>
+                   <span className="text-[9px] opacity-80 font-bold uppercase tracking-widest">IA Conectada</span>
                 </div>
               </div>
               <button onClick={() => setIsConciergeOpen(false)} className="hover:bg-white/20 p-2 rounded-xl transition-colors"><X className="w-5 h-5" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-4 scroll-smooth custom-scrollbar bg-slate-50/50">
-              <div className="bg-white p-4 rounded-2xl rounded-bl-none text-xs text-slate-700 max-w-[85%] shadow-sm border border-slate-100">
-                ¡Hola! Soy tu asistente de Minimarket JOSELYN. Pregúntame sobre cualquier producto o pide consejos de cocina.
-              </div>
+              {chatHistory.length === 0 && (
+                <div className="bg-white p-4 rounded-2xl rounded-bl-none text-xs text-slate-700 max-w-[85%] shadow-sm border border-slate-100">
+                  ¡Hola! Soy tu asistente de Minimarket JOSELYN. ¿En qué puedo ayudarte hoy? ¿Buscas una receta o información nutricional?
+                </div>
+              )}
               {chatHistory.map((m, i) => (
                 <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`p-4 rounded-2xl text-xs max-w-[85%] shadow-sm ${m.role === 'user' ? 'bg-emerald-600 text-white rounded-br-none shadow-emerald-200' : 'bg-white text-slate-700 rounded-bl-none border border-slate-100'}`}>
@@ -285,11 +289,11 @@ const App: React.FC = () => {
               <input 
                 value={userMsg} 
                 onChange={e => setUserMsg(e.target.value)}
-                placeholder="Escribe tu consulta aquí..." 
+                placeholder="Escribe tu mensaje..." 
                 className="flex-1 text-xs bg-slate-50 border-none focus:ring-2 focus:ring-emerald-500 rounded-2xl p-3.5 outline-none transition-all"
                 autoFocus
               />
-              <button className="bg-emerald-600 text-white p-3.5 rounded-2xl active:scale-90 transition-all shadow-lg shadow-emerald-100"><Send className="w-4 h-4" /></button>
+              <button disabled={!userMsg.trim() || isChatLoading} className="bg-emerald-600 text-white p-3.5 rounded-2xl active:scale-90 transition-all shadow-lg shadow-emerald-100 disabled:opacity-30"><Send className="w-4 h-4" /></button>
             </form>
           </div>
         ) : (
@@ -299,7 +303,6 @@ const App: React.FC = () => {
             title="Chat con IA"
           >
             <Bot className="w-8 h-8 group-hover:rotate-12 transition-transform" />
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 rounded-full border-2 border-white animate-pulse"></span>
           </button>
         )}
       </div>
@@ -310,19 +313,19 @@ const App: React.FC = () => {
           <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-xs p-8 text-center animate-in zoom-in duration-300 border border-slate-100">
             <div className="bg-slate-100 w-16 h-16 rounded-3xl flex items-center justify-center mx-auto mb-6 text-slate-800 shadow-inner"><Lock className="w-7 h-7" /></div>
             <h3 className="font-black text-2xl text-slate-800 mb-2">Acceso Admin</h3>
-            <p className="text-slate-400 text-[10px] mb-8 uppercase tracking-[0.2em] font-black">Solo personal autorizado</p>
-            <form onSubmit={(e) => { e.preventDefault(); if(adminPassword === '1234') { setIsAdmin(true); sessionStorage.setItem('joselyn_admin', 'true'); setIsLoginModalOpen(false); setAdminPassword(''); } else { alert("Clave Incorrecta"); } }}>
+            <p className="text-slate-400 text-[10px] mb-8 uppercase tracking-[0.2em] font-black">Área Restringida</p>
+            <form onSubmit={(e) => { e.preventDefault(); if(adminPassword === '1234') { setIsAdmin(true); sessionStorage.setItem('joselyn_admin', 'true'); setIsLoginModalOpen(false); setAdminPassword(''); } else { alert("Clave Incorrecta (Usa 1234)"); } }}>
               <input 
                 type="password" 
-                placeholder="Clave: 1234"
+                placeholder="Pin: 1234"
                 className="w-full bg-slate-50 border-2 border-slate-100 p-4 rounded-2xl text-center text-xl tracking-widest focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none mb-6 transition-all font-bold"
                 value={adminPassword}
                 onChange={e => setAdminPassword(e.target.value)}
                 autoFocus
               />
-              <button type="submit" className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">Desbloquear</button>
+              <button type="submit" className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">Acceder</button>
             </form>
-            <button onClick={() => setIsLoginModalOpen(false)} className="mt-6 text-slate-400 text-xs font-bold hover:text-slate-600 transition-colors">Cancelar</button>
+            <button onClick={() => setIsLoginModalOpen(false)} className="mt-6 text-slate-400 text-xs font-bold hover:text-slate-600 transition-colors">Cerrar</button>
           </div>
         </div>
       )}
@@ -331,9 +334,9 @@ const App: React.FC = () => {
       {isWhatsAppModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-sm p-10 text-center animate-in zoom-in border border-slate-50">
-            <div className="bg-emerald-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-emerald-600"><MessageCircle className="w-10 h-10 fill-current" /></div>
+            <div className="bg-emerald-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-emerald-600 shadow-inner"><MessageCircle className="w-10 h-10 fill-current" /></div>
             <h3 className="font-black text-2xl text-slate-800 mb-2">Finalizar Pedido</h3>
-            <p className="text-slate-500 mb-8 text-sm leading-relaxed px-4">Recibirás un mensaje con el detalle de tu canasta para confirmar el delivery.</p>
+            <p className="text-slate-500 mb-8 text-sm leading-relaxed px-2">Selecciona un número para coordinar el delivery y pago.</p>
             <div className="space-y-4">
               {WHATSAPP_NUMBERS.map(contact => (
                 <button key={contact.number} onClick={() => {
